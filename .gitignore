@@ -1,0 +1,23 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# ML artifacts (tracked with DVC or produced locally)
+model_checkpoints/
+mlruns/
+/data/raw/*.tsv
+/data/processed/*.json
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
