@@ -1,4 +1,4 @@
-# Fake News Detector
+# Fake News Detector Plus
 
 **An end-to-end machine learning system that classifies short political statements as likely real or fake, served through a REST API, a Chrome extension and a Telegram bot.**
 
