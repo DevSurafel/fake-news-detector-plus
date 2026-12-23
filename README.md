@@ -2,7 +2,7 @@
 
 **An end-to-end machine learning system that classifies short political statements as likely real or fake, served through a REST API, a Chrome extension and a Telegram bot.**
 
-[![CI](https://github.com/DevSurafel/FAKE-NEWS-DETECTOR/actions/workflows/ci.yml/badge.svg)](https://github.com/DevSurafel/FAKE-NEWS-DETECTOR/actions/workflows/ci.yml)
+[![CI](https://github.com/DevSurafel/fake-news-detector-plus/actions/workflows/ci.yml/badge.svg)](https://github.com/DevSurafel/fake-news-detector-plus/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%20%7C%203.13-3776AB?logo=python&logoColor=white)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-1.x-F7931E?logo=scikitlearn&logoColor=white)
 ![PyTorch](https://img.shields.io/badge/PyTorch-Lightning%202-EE4C2C?logo=pytorch&logoColor=white)
@@ -89,8 +89,8 @@ Python, scikit-learn, PyTorch, Hugging Face Transformers, PyTorch Lightning, DVC
 ## Setup
 
 ```bash
-git clone https://github.com/DevSurafel/FAKE-NEWS-DETECTOR.git
-cd FAKE-NEWS-DETECTOR
+git clone https://github.com/DevSurafel/fake-news-detector-plus.git
+cd fake-news-detector-plus
 python -m venv .venv && source .venv/bin/activate
 
 pip install -r requirements.txt          # pipeline, random forest, API
