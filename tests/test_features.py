@@ -1,4 +1,7 @@
+import math
+
 from fake_news.utils.features import compute_bin_idx
+from fake_news.utils.features import normalize_and_clean
 from fake_news.utils.features import normalize_and_clean_counts
 from fake_news.utils.features import normalize_and_clean_party_affiliations
 from fake_news.utils.features import normalize_and_clean_speaker_title
@@ -90,3 +93,33 @@ def test_normalize_counts():
     ]
     
     assert normalize_and_clean_counts(datapoints) == expected_converted_datapoints
+
+
+def test_compute_bin_idx_handles_missing_and_overflow():
+    bins = [0, 4, 10, 12]
+    assert compute_bin_idx(float("nan"), bins) is None
+    assert compute_bin_idx(13, bins) is None
+
+
+def test_normalize_labels_is_case_and_whitespace_insensitive():
+    datapoints = [{"label": " TRUE "}, {"label": "Pants-Fire"}]
+    assert normalize_labels(datapoints) == [{"label": True}, {"label": False}]
+
+
+def test_normalize_counts_empty_values_become_nan():
+    normalized = normalize_and_clean_counts([{"false_count": "", "half_true_count": None}])
+    assert math.isnan(normalized[0]["false_count"])
+    assert math.isnan(normalized[0]["half_true_count"])
+
+
+def test_normalize_missing_title_and_state():
+    assert normalize_and_clean_speaker_title([{"speaker_title": None}]) == [{"speaker_title": ""}]
+    assert normalize_and_clean_state_info([{"state_info": None}]) == [{"state_info": ""}]
+
+
+def test_normalization_does_not_mutate_input():
+    datapoints = [{"label": "true", "speaker_title": "Retired", "state_info": "Tex",
+                   "party_affiliation": "unknown", "false_count": "2"}]
+    snapshot = [dict(d) for d in datapoints]
+    normalize_and_clean(datapoints)
+    assert datapoints == snapshot

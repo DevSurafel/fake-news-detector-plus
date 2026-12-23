@@ -1,0 +1,6 @@
+# Extra dependencies for the RoBERTa model (config/roberta.json).
+# For a CPU-only install: pip install torch --index-url https://download.pytorch.org/whl/cpu
+-r requirements.txt
+torch>=2.1
+transformers>=4.40
+pytorch-lightning>=2.1

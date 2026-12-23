@@ -1,0 +1,8 @@
+# Tests, data versioning and notebooks
+-r requirements.txt
+-r requirements-bot.txt
+pytest>=8.0
+dvc>=3.0
+matplotlib>=3.8
+shap>=0.44
+plotly>=5.18

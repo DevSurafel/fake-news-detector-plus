@@ -7,9 +7,12 @@ from shutil import copy
 
 import mlflow
 import numpy as np
-import torch
 
-from fake_news.model.transformer_based import RobertaModel
+import sys
+
+# Allow `python fake_news/train.py` (as used in dvc.yaml) without setting PYTHONPATH
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 from fake_news.model.tree_based import RandomForestModel
 from fake_news.utils.reader import read_json_data
 
@@ -21,15 +24,23 @@ LOGGER = logging.getLogger(__name__)
 
 
 def read_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--config-file", type=str)
+    parser = argparse.ArgumentParser(description="Train or evaluate a fake news model from a JSON config.")
+    parser.add_argument("--config-file", type=str, required=True,
+                        help="Path to a model config, e.g. config/random_forest.json")
+    parser.add_argument("--evaluate", action="store_true",
+                        help="Skip training and only evaluate a previously saved model "
+                             "(overrides the `evaluate` key in the config)")
     return parser.parse_args()
 
 
 def set_random_seed(val: int = 1) -> None:
     random.seed(val)
     np.random.seed(val)
-    # Torch-specific random-seeds
+    # Torch is only needed for the RoBERTa model, so seed it only if installed.
+    try:
+        import torch
+    except ImportError:
+        return
     torch.manual_seed(val)
     torch.cuda.manual_seed_all(val)
 
@@ -38,6 +49,8 @@ if __name__ == "__main__":
     args = read_args()
     with open(args.config_file) as f:
         config = json.load(f)
+    if args.evaluate:
+        config["evaluate"] = True
     
     set_random_seed(42)
     mlflow.set_experiment(config["model"])
@@ -68,7 +81,9 @@ if __name__ == "__main__":
             config["featurizer_output_path"] = os.path.join(base_dir, config["featurizer_output_path"])
             model = RandomForestModel(config)
         elif config["model"] == "roberta":
-            model = RobertaModel(config)
+            # Imported lazily so the random forest pipeline works without torch installed
+            from fake_news.model.transformer_based import RobertaModel
+            model = RobertaModel(config, load_from_ckpt=config["evaluate"])
         else:
             raise ValueError(f"Invalid model type {config['model']} provided")
         

@@ -7,12 +7,9 @@ from typing import Optional
 
 import numpy as np
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import accuracy_score
-from sklearn.metrics import confusion_matrix
-from sklearn.metrics import f1_score
-from sklearn.metrics import roc_auc_score
 
 from fake_news.model.base import Model
+from fake_news.model.base import compute_binary_metrics
 from fake_news.utils.features import Datapoint
 from fake_news.utils.features import TreeFeaturizer
 
@@ -38,7 +35,7 @@ class RandomForestModel(Model):
                 self.model = pickle.load(f)
         else:
             LOGGER.info("Initializing model from scratch...")
-            self.model = RandomForestClassifier(**self.config["params"])
+            self.model = RandomForestClassifier(**self.config.get("params", {}))
     
     def train(self,
               train_datapoints: List[Datapoint],
@@ -61,21 +58,7 @@ class RandomForestModel(Model):
         expected_labels = [datapoint.label for datapoint in eval_datapoints]
         predicted_proba = self.predict(eval_datapoints)
         predicted_labels = np.argmax(predicted_proba, axis=1)
-        accuracy = accuracy_score(expected_labels, predicted_labels)
-        f1 = f1_score(expected_labels, predicted_labels)
-        auc = roc_auc_score(expected_labels, predicted_proba[:, 1])
-        conf_mat = confusion_matrix(expected_labels, predicted_labels)
-        tn, fp, fn, tp = conf_mat.ravel()
-        split_prefix = "" if split is None else split
-        return {
-            f"{split_prefix} f1": f1,
-            f"{split_prefix} accuracy": accuracy,
-            f"{split_prefix} auc": auc,
-            f"{split_prefix} true negative": tn,
-            f"{split_prefix} false negative": fn,
-            f"{split_prefix} false positive": fp,
-            f"{split_prefix} true positive": tp,
-        }
+        return compute_binary_metrics(expected_labels, predicted_labels, predicted_proba, split)
     
     def predict(self, datapoints: List[Datapoint]) -> np.array:
         features = self.featurizer.featurize(datapoints)

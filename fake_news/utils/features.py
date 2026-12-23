@@ -1,5 +1,6 @@
 import json
 import logging
+import math
 import os
 import pickle
 from copy import deepcopy
@@ -29,34 +30,36 @@ LOGGER = logging.getLogger(__name__)
 
 
 class Datapoint(BaseModel):
-    id: Optional[str]
-    statement_json: Optional[str]
-    label: Optional[bool]
+    id: Optional[str] = None
+    statement_json: Optional[str] = None
+    label: Optional[bool] = None
     statement: str
-    subject: Optional[str]
-    speaker: Optional[str]
-    speaker_title: Optional[str]
-    state_info: Optional[str]
-    party_affiliation: Optional[str]
+    subject: Optional[str] = None
+    speaker: Optional[str] = None
+    speaker_title: Optional[str] = None
+    state_info: Optional[str] = None
+    party_affiliation: Optional[str] = None
     barely_true_count: float
     false_count: float
     half_true_count: float
     mostly_true_count: float
     pants_fire_count: float
-    context: Optional[str]
-    justification: Optional[str]
+    context: Optional[str] = None
+    justification: Optional[str] = None
 
 
 def extract_manual_features(datapoints: List[Datapoint], optimal_credit_bins: Dict) -> List[Dict]:
     all_features = []
     for datapoint in datapoints:
         features = {}
-        features["speaker"] = datapoint.speaker
-        features["speaker_title"] = datapoint.speaker_title
-        features["state_info"] = datapoint.state_info
-        features["party_affiliation"] = datapoint.party_affiliation
+        # Missing metadata (e.g. free-text API requests) must be encoded as an empty
+        # category: DictVectorizer turns None into NaN, which the random forest rejects.
+        features["speaker"] = datapoint.speaker or ""
+        features["speaker_title"] = datapoint.speaker_title or ""
+        features["state_info"] = datapoint.state_info or ""
+        features["party_affiliation"] = datapoint.party_affiliation or ""
         # Compute credit score features
-        datapoint = dict(datapoint)
+        datapoint = datapoint.model_dump()
         for feat in ["barely_true_count", "false_count", "half_true_count", "mostly_true_count", "pants_fire_count"]:
             features[feat] = str(compute_bin_idx(datapoint[feat], optimal_credit_bins[feat]))
         all_features.append(features)
@@ -118,7 +121,7 @@ class TreeFeaturizer(object):
         all_feature_names = []
         for name, pipeline in self.combined_featurizer.transformer_list:
             final_pipe_name, final_pipe_transformer = pipeline.steps[-1]
-            all_feature_names.extend(final_pipe_transformer.get_feature_names())
+            all_feature_names.extend(final_pipe_transformer.get_feature_names_out())
         return all_feature_names
     
     def fit(self, datapoints: List[Datapoint]) -> None:
@@ -133,10 +136,20 @@ class TreeFeaturizer(object):
             pickle.dump(self.combined_featurizer, f)
 
 
-def compute_bin_idx(val: float, bins: List[float]) -> int:
+def compute_bin_idx(val: float, bins: List[float]) -> Optional[int]:
+    """
+    Return the index of the first bin edge that ``val`` does not exceed.
+
+    Values that are missing (NaN, as produced by ``construct_datapoint`` for
+    free-text requests) or that are larger than the last edge return ``None``,
+    which the featurizer encodes as its own "unknown" category.
+    """
+    if val is None or math.isnan(val):
+        return None
     for idx, bin_val in enumerate(bins):
         if val <= bin_val:
             return idx
+    return None
 
 
 # NOTE: Making sure that all normalization operations preserve immutability of inputs
@@ -145,7 +158,7 @@ def normalize_labels(datapoints: List[Dict]) -> List[Dict]:
     for datapoint in datapoints:
         # First do simple cleaning
         normalized_datapoint = deepcopy(datapoint)
-        normalized_datapoint["label"] = SIX_WAY_LABEL_TO_BINARY[datapoint["label".lower().strip()]]
+        normalized_datapoint["label"] = SIX_WAY_LABEL_TO_BINARY[datapoint["label"].lower().strip()]
         normalized_datapoints.append(normalized_datapoint)
     return normalized_datapoints
 
@@ -155,7 +168,7 @@ def normalize_and_clean_speaker_title(datapoints: List[Dict]) -> List[Dict]:
     for datapoint in datapoints:
         # First do simple cleaning
         normalized_datapoint = deepcopy(datapoint)
-        old_speaker_title = normalized_datapoint["speaker_title"]
+        old_speaker_title = normalized_datapoint.get("speaker_title") or ""
         old_speaker_title = old_speaker_title.lower().strip().replace("-", " ")
         # Then canonicalize
         if old_speaker_title in CANONICAL_SPEAKER_TITLES:
@@ -169,7 +182,7 @@ def normalize_and_clean_party_affiliations(datapoints: List[Dict]) -> List[Dict]
     normalized_datapoints = []
     for datapoint in datapoints:
         normalized_datapoint = deepcopy(datapoint)
-        if normalized_datapoint["party_affiliation"] not in PARTY_AFFILIATIONS:
+        if normalized_datapoint.get("party_affiliation") not in PARTY_AFFILIATIONS:
             normalized_datapoint["party_affiliation"] = "none"
         normalized_datapoints.append(normalized_datapoint)
     return normalized_datapoints
@@ -179,7 +192,7 @@ def normalize_and_clean_state_info(datapoints: List[Dict]) -> List[Dict]:
     normalized_datapoints = []
     for datapoint in datapoints:
         normalized_datapoint = deepcopy(datapoint)
-        old_state_info = normalized_datapoint["state_info"]
+        old_state_info = normalized_datapoint.get("state_info") or ""
         old_state_info = old_state_info.lower().strip().replace("-", " ")
         if old_state_info in CANONICAL_STATE:
             old_state_info = CANONICAL_STATE[old_state_info]
@@ -198,7 +211,13 @@ def normalize_and_clean_counts(datapoints: List[Dict]) -> List[Dict]:
                           "mostly_true_count",
                           "pants_fire_count"]:
             if count_col in normalized_datapoint:
-                normalized_datapoint[count_col] = float(normalized_datapoint[count_col])
+                raw_value = normalized_datapoint[count_col]
+                # A few LIAR rows have empty credit-history cells; keep them as NaN
+                # so they fall into the "unknown" bin instead of crashing float().
+                if raw_value is None or (isinstance(raw_value, str) and not raw_value.strip()):
+                    normalized_datapoint[count_col] = float("nan")
+                else:
+                    normalized_datapoint[count_col] = float(raw_value)
         normalized_datapoints.append(normalized_datapoint)
     return normalized_datapoints
 

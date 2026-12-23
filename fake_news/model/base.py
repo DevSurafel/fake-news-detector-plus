@@ -5,6 +5,10 @@ from typing import List
 from typing import Optional
 
 import numpy as np
+from sklearn.metrics import accuracy_score
+from sklearn.metrics import confusion_matrix
+from sklearn.metrics import f1_score
+from sklearn.metrics import roc_auc_score
 
 from fake_news.utils.features import Datapoint
 
@@ -53,3 +57,33 @@ class Model(ABC):
         :return: Dictionary containing the model parameters
         """
         pass
+
+
+def compute_binary_metrics(expected_labels: List[bool],
+                           predicted_labels: np.ndarray,
+                           predicted_proba: np.ndarray,
+                           split: Optional[str] = None) -> Dict[str, float]:
+    """
+    Shared evaluation for the binary (fake vs. real) task, used by every model.
+    Keys are prefixed with the split name, e.g. ``"val f1"``. AUC is reported as
+    NaN when only one class is present, instead of raising.
+    """
+    expected = [int(label) for label in expected_labels]
+    predicted = [int(label) for label in predicted_labels]
+    accuracy = accuracy_score(expected, predicted)
+    f1 = f1_score(expected, predicted, zero_division=0)
+    try:
+        auc = roc_auc_score(expected, predicted_proba[:, 1])
+    except ValueError:
+        auc = float("nan")
+    tn, fp, fn, tp = confusion_matrix(expected, predicted, labels=[0, 1]).ravel()
+    split_prefix = "" if split is None else split
+    return {
+        f"{split_prefix} f1": float(f1),
+        f"{split_prefix} accuracy": float(accuracy),
+        f"{split_prefix} auc": float(auc),
+        f"{split_prefix} true negative": int(tn),
+        f"{split_prefix} false negative": int(fn),
+        f"{split_prefix} false positive": int(fp),
+        f"{split_prefix} true positive": int(tp),
+    }

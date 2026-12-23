@@ -5,15 +5,20 @@ import os
 from typing import Dict
 from typing import List
 
+import sys
+
+# Allow `python scripts/normalize_and_clean_data.py` (as used in dvc.yaml) without setting PYTHONPATH
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 from fake_news.utils.features import normalize_and_clean
 
 
 def read_args():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--train-data-path", type=str)
-    parser.add_argument("--val-data-path", type=str)
-    parser.add_argument("--test-data-path", type=str)
-    parser.add_argument("--output-dir", type=str)
+    parser = argparse.ArgumentParser(description="Normalize and clean the raw LIAR TSV splits into JSON.")
+    parser.add_argument("--train-data-path", type=str, required=True)
+    parser.add_argument("--val-data-path", type=str, required=True)
+    parser.add_argument("--test-data-path", type=str, required=True)
+    parser.add_argument("--output-dir", type=str, required=True)
     return parser.parse_args()
 
 
@@ -42,6 +47,7 @@ def read_datapoints(datapath: str) -> List[Dict]:
 
 if __name__ == "__main__":
     args = read_args()
+    os.makedirs(args.output_dir, exist_ok=True)
     train_datapoints = read_datapoints(args.train_data_path)
     val_datapoints = read_datapoints(args.val_data_path)
     test_datapoints = read_datapoints(args.test_data_path)
