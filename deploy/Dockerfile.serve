@@ -1,11 +1,21 @@
-FROM tiangolo/uvicorn-gunicorn-fastapi:python3.8 as base
-
-ADD fake_news /home/fake-news/fake_news
-ADD requirements.txt /home/fake-news/
-ADD model_checkpoints/random_forest /home/fake-news/random_forest
+# Serving image: FastAPI + the trained random forest checkpoint
+FROM python:3.11-slim
 
 WORKDIR /home/fake-news
+ENV PYTHONPATH=/home/fake-news \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    MODEL_DIR=/home/fake-news/random_forest
 
-ENV PYTHONPATH $PYTHONPATH:/home/fake-news
-
+COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
+
+COPY fake_news ./fake_news
+COPY model_checkpoints/random_forest ./random_forest
+
+RUN useradd --create-home appuser
+USER appuser
+
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"
+CMD ["uvicorn", "fake_news.server.main:app", "--host", "0.0.0.0", "--port", "8000"]

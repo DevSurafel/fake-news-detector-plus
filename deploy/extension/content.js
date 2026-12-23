@@ -1,5 +1,6 @@
 console.log('loaded...');
 const FAKE_NEWS_URL = "http://127.0.0.1:8000/api/predict-fakeness";
+const MIN_SELECTION_LENGTH = 10;
 
 let spanSelection = null;
 
@@ -28,9 +29,14 @@ document.addEventListener("mouseup", (event) => {
     } else if (document.selection && document.selection.type != "Control") {
         text = document.selection.createRange().text;
     }
-    if (text === '') return;
+    text = text.trim();
+    // Ignore accidental clicks and single-word selections
+    if (text.length < MIN_SELECTION_LENGTH) return;
     detectFakeNews(text)
-        .then(res => res.json())
+        .then(res => {
+            if (!res.ok) throw new Error(`API returned ${res.status}`);
+            return res.json();
+        })
         .then(data => {
             const imgURL = chrome.runtime.getURL("images/trump_amca_48.png");
             const spanElem = document.createElement("span");
@@ -47,9 +53,16 @@ document.addEventListener("mouseup", (event) => {
                 label = "REAL!";
                 spanElem.style.backgroundColor = "#4be371";
             }
-            spanElem.innerHTML = `
-                <img class="img-sty" src=${imgURL} height=32 width=32> ${label}
-            `;
+            // Build the popup with DOM APIs instead of innerHTML
+            const img = document.createElement("img");
+            img.className = "img-sty";
+            img.src = imgURL;
+            img.height = 32;
+            img.width = 32;
+            spanElem.appendChild(img);
+            const confidence = typeof data.confidence === "number"
+                ? ` (${Math.round(data.confidence * 100)}%)` : "";
+            spanElem.appendChild(document.createTextNode(`${label}${confidence}`));
             document.body.appendChild(spanElem);
             spanSelection = spanElem;
 

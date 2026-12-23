@@ -1,0 +1,4 @@
+# Telegram bot client (fake_news/bot/telegram_bot.py)
+python-telegram-bot>=21.0
+httpx>=0.27
+python-dotenv>=1.0
