@@ -238,4 +238,4 @@ The model only reflects patterns in fact-checked US political statements. Use it
 
 ## Author
 
-**Surafel Diriba**: [GitHub](https://github.com/DevSurafel) · [Portfolio](https://devsurafel.github.io)
+**Surafel Diriba**: [GitHub](https://github.com/DevSurafel) · [Portfolio](https://devsurafel.github.io/?utm_source=fake-news-detector-plus)
